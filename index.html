@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Seni Bekliyorum Güzelim ✨</title>
+    <style>
+        :root { --bg: #050505; --heart: #ff4d6d; --gold: #ffd700; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; background: var(--bg); overflow: hidden; touch-action: none; font-family: 'Poppins', sans-serif; }
+
+        /* El Feneri ve Yıldızlar */
+        #flashlight { position: fixed; inset: 0; background: radial-gradient(circle 140px at center, transparent 10%, rgba(0,0,0,0.99) 85%); z-index: 9999; pointer-events: none; }
+        .star { position: absolute; background: white; border-radius: 50%; pointer-events: none; z-index: 9998; animation: starFade 0.8s forwards; }
+        @keyframes starFade { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0); } }
+
+        /* Oyun Alanı */
+        #game-area { width: 100%; height: 100%; position: relative; z-index: 100; }
+        #chest-container { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 200px; height: 200px; cursor: pointer; }
+        
+        #chest-left, #chest-right { position: absolute; width: 50%; height: 100%; transition: all 1.5s ease-in-out; z-index: 60; }
+        #chest-left { left: 0; overflow: hidden; }
+        #chest-right { right: 0; overflow: hidden; }
+        
+        .heart-half { width: 200px; height: 200px; fill: var(--heart); }
+        #chest-right .heart-half { margin-left: -100px; }
+
+        .key { position: absolute; width: 50px; height: 50px; cursor: grab; filter: drop-shadow(0 0 10px gold); z-index: 110; }
+
+        /* İçeriden Çıkan Altın Anahtar */
+        #inner-key { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0); width: 80px; height: 80px; z-index: 55; transition: all 2s ease; opacity: 0; filter: drop-shadow(0 0 20px gold); }
+
+        /* Daktilo Overlay (Oyun Sırası) */
+        #note-overlay { position: fixed; top: 15%; width: 100%; text-align: center; color: white; font-size: 1.2rem; font-weight: bold; z-index: 10000; pointer-events: none; text-shadow: 0 0 15px var(--heart); padding: 20px; box-sizing: border-box; }
+
+        /* Yavaş Emoji Yağmuru */
+        .falling-emoji { position: fixed; font-size: 80px; z-index: 20000; pointer-events: none; animation: slowEmoji 4s linear forwards; opacity: 0; }
+        @keyframes slowEmoji { 0% { transform: translateY(110vh) rotate(0); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { transform: translateY(-20vh) rotate(360deg); opacity: 0; } }
+
+        /* Final Tasarımı (Glassmorphism) */
+        #final { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle, #000, #200); z-index: 30000; opacity: 0; transition: opacity 2s ease; }
+        .final-box { background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(15px); padding: 40px; border-radius: 30px; border: 1px solid rgba(255,255,255,0.1); max-width: 85%; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+        .final-text { color: #fff; font-size: 1.8rem; font-weight: 700; line-height: 1.5; text-shadow: 0 0 10px rgba(255,77,109,0.5); }
+        
+        .cursor { display: inline-block; width: 3px; height: 1.2em; background-color: var(--heart); margin-left: 5px; animation: blink 1s infinite; vertical-align: middle; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+    </style>
+</head>
+<body>
+
+<div id="flashlight"></div>
+<div id="note-overlay"></div>
+
+<div id="game-area">
+    <div id="chest-container">
+        <div id="inner-key">
+            <svg viewBox="0 0 24 24" fill="gold"><path d="M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>
+        </div>
+        <div id="chest-left">
+            <svg class="heart-half" viewBox="0 0 32 32"><path d="M16 28.5L14.1 26.8C7.33 20.66 2.5 16.28 2.5 11C2.5 6.58 5.92 3.17 10.33 3.17C12.83 3.17 15.22 4.33 16.75 6.17V28.5Z"/></svg>
+        </div>
+        <div id="chest-right">
+            <svg class="heart-half" viewBox="0 0 32 32"><path d="M16 6.17C17.53 4.33 19.92 3.17 22.42 3.17C26.83 3.17 30.25 6.58 30.25 11C30.25 16.28 25.42 20.66 18.65 26.8L16.75 28.5V6.17Z"/></svg>
+        </div>
+    </div>
+</div>
+
+<div id="final">
+    <div class="final-box">
+        <div class="final-text" id="typewriter-final"></div>
+    </div>
+</div>
+
+<script>
+    const flashlight = document.getElementById('flashlight');
+    const noteOverlay = document.getElementById('note-overlay');
+    const innerKey = document.getElementById('inner-key');
+    const final = document.getElementById('final');
+    const finalTypewriter = document.getElementById('typewriter-final');
+    let found = 0;
+
+    const msgs = [
+        "Bu anahtarr seninn dünyaalaarrr güzelliğinii temsill ediyo güzelimmm",
+        "Bu anahtar senin tatluşşluğunu temsil ediyo güzelimmm",
+        "Bu anahtar seni çooookkkk sevdiğimi temsil ediyo güzelimmm",
+        "Bu anahtar da seni görünce beni temsil ediyo güzelimmm"
+    ];
+
+    const finalMsg = "Kalbimin anahtarını buldunn dünyalarrrr güzelimmm benimmm 😍 🫶🫶🫶";
+
+    // El Feneri ve Yıldız Tozu
+    const handleMove = (e) => {
+        const x = e.clientX || (e.touches ? e.touches[0].clientX : window.innerWidth/2);
+        const y = e.clientY || (e.touches ? e.touches[0].clientY : window.innerHeight/2);
+        flashlight.style.background = `radial-gradient(circle 140px at ${x}px ${y}px, transparent 10%, rgba(0,0,0,0.99) 85%)`;
+        
+        if (Math.random() > 0.8) {
+            const s = document.createElement('div');
+            s.className = 'star';
+            s.style.width = s.style.height = '3px';
+            s.style.left = x + 'px'; s.style.top = y + 'px';
+            document.body.appendChild(s);
+            setTimeout(() => s.remove(), 800);
+        }
+    };
+    window.onmousemove = handleMove; window.ontouchmove = handleMove;
+
+    // Anahtarları Dağıt
+    const pos = [{t:'15%',l:'15%'}, {t:'82%',l:'12%'}, {t:'18%',l:'85%'}, {t:'78%',l:'82%'}];
+    pos.forEach((p, i) => {
+        const k = document.createElement('div');
+        k.className = 'key';
+        k.style.top = p.t; k.style.left = p.l;
+        k.innerHTML = `<svg viewBox="0 0 24 24" fill="gold"><path d="M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>`;
+        makeDrag(k, i);
+        document.body.appendChild(k);
+    });
+
+    function makeDrag(el, idx) {
+        let x = 0, y = 0;
+        const start = (e) => {
+            x = e.clientX || e.touches[0].clientX; y = e.clientY || e.touches[0].clientY;
+            document.onmousemove = drag; document.ontouchmove = drag;
+            document.onmouseup = stop; document.ontouchend = stop;
+        };
+        const drag = (e) => {
+            const cx = e.clientX || (e.touches ? e.touches[0].clientX : 0);
+            const cy = e.clientY || (e.touches ? e.touches[0].clientY : 0);
+            el.style.top = (el.offsetTop - (y - cy)) + "px";
+            el.style.left = (el.offsetLeft - (x - cx)) + "px";
+            x = cx; y = cy;
+            const r1 = el.getBoundingClientRect(), r2 = document.getElementById('chest-container').getBoundingClientRect();
+            if (!(r1.right < r2.left || r1.left > r2.right || r1.bottom < r2.top || r1.top > r2.bottom)) {
+                el.remove(); found++; trigger();
+                document.onmousemove = null; document.ontouchmove = null;
+            }
+        };
+        const stop = () => { document.onmousemove = null; document.ontouchmove = null; };
+        el.onmousedown = start; el.ontouchstart = start;
+    }
+
+    function trigger() {
+        if (navigator.vibrate) navigator.vibrate(50);
+        noteOverlay.innerHTML = "";
+        let text = msgs[found-1];
+        let i = 0;
+        const timer = setInterval(() => {
+            noteOverlay.innerHTML += text[i];
+            i++;
+            if (i >= text.length) {
+                clearInterval(timer);
+                if(found < 4) setTimeout(() => { noteOverlay.innerHTML = ""; }, 1800);
+            }
+        }, 50);
+
+        if (found === 4) setTimeout(startFinalSequence, 3000);
+    }
+
+    function startFinalSequence() {
+        // 1. Yavaş Emoji Yağmuru
+        for(let i=0; i<30; i++) {
+            setTimeout(() => {
+                const e = document.createElement('div');
+                e.className = 'falling-emoji';
+                e.innerText = Math.random() > 0.5 ? '😍' : '🫠';
+                e.style.left = Math.random() * 90 + 'vw';
+                document.body.appendChild(e);
+                setTimeout(() => e.remove(), 4000);
+            }, i * 150);
+        }
+
+        // 2. Sandık Açılsın ve Anahtar Çıksın
+        setTimeout(() => {
+            document.getElementById('chest-left').style.transform = 'translateX(-100px) rotate(-15deg)';
+            document.getElementById('chest-right').style.transform = 'translateX(100px) rotate(15deg)';
+            innerKey.style.opacity = '1';
+            innerKey.style.transform = 'translate(-50%, -150%) scale(1.5)';
+        }, 2000);
+
+        // 3. Final Yazısı
+        setTimeout(() => {
+            final.style.display = 'flex';
+            setTimeout(() => {
+                final.style.opacity = '1';
+                typeWriterFinal();
+            }, 100);
+        }, 5500);
+    }
+
+    function typeWriterFinal() {
+        let i = 0;
+        function type() {
+            if (i < finalMsg.length) {
+                finalTypewriter.innerHTML += finalMsg.charAt(i);
+                i++;
+                setTimeout(type, 80);
+            } else {
+                finalTypewriter.innerHTML += '<span class="cursor"></span>';
+            }
+        }
+        type();
+    }
+</script>
+</body>
+</html>
